@@ -14,8 +14,13 @@ htmlcov/
 *.pem
 *.key
 
-# Runtime demo/sandbox artifacts
+# Runtime demo/sandbox user data & logs
 runtime_vault/
 runtime_sandbox/
 *.db
+*.db-wal
+*.db-shm
 *.sqlite3
+
+# External local Floci emulator checkout
+floci/

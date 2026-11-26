@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-11-25T18:11:05+00:00",
+  "endpoint": "http://localhost:4566",
+  "reachable": false,
+  "boto3_installed": false,
+  "s3_verified": false,
+  "kms_verified": false,
+  "notes": "Floci emulator is not reachable at http://localhost:4566 (URLError). Start Docker Desktop and run 'docker compose up' inside floci/floci, or use local_vault_adapter."
+}

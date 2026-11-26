@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Student Vault — Cyber Backup &amp; Ransomware Rescue</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230071e3'%3E%3Cpath d='M12 2L4 5.5v6c0 5 3.4 9.6 8 10.8 4.6-1.2 8-5.8 8-10.8v-6L12 2zm-1 12.2l-3-3 1.4-1.4L11 11.4l4.6-4.6L17 8.2l-6 6z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/css/apple_vault.css" />
+</head>
+<body>
+  <!-- Toast notification stack -->
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <!-- AUTHENTICATION VIEW (Login, Register & 2FA) -->
+  <main id="auth-screen" class="auth-shell">
+    <div class="auth-card">
+      <div class="brand-mark">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5L4.5 5.8V11.4C4.5 16.3 7.7 20.8 12 22C16.3 20.8 19.5 16.3 19.5 11.4V5.8L12 2.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M9.2 12.1L11.1 14L15.1 9.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Student Vault</h1>
+          <p class="muted-text">Encrypted Backup &amp; Ransomware Rescue</p>
+        </div>
+      </div>
+
+      <!-- Segmented control: Sign In / Create Account -->
+      <div id="auth-tabs" class="segmented-control" role="tablist">
+        <button id="tab-login" class="seg-btn active" type="button" data-auth-mode="login">Sign In</button>
+        <button id="tab-register" class="seg-btn" type="button" data-auth-mode="register">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form">
+        <label class="field">
+          <span>Student ID or Email</span>
+          <input id="login-identifier" type="text" autocomplete="username" placeholder="stu_demo_001 or student@campus.edu" required />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+        </label>
+        <button class="btn btn-primary btn-block" type="submit">Continue</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="auth-form hidden">
+        <div class="field-grid">
+          <label class="field">
+            <span>Student ID</span>
+            <input id="reg-student-id" type="text" placeholder="stu_demo_001" required />
+          </label>
+          <label class="field">
+            <span>Department</span>
+            <input id="reg-department" type="text" placeholder="Cybersecurity" value="Cybersecurity" required />
+          </label>
+        </div>
+        <label class="field">
+          <span>Full Name</span>
+          <input id="reg-full-name" type="text" placeholder="Aarav Nair" required />
+        </label>
+        <label class="field">
+          <span>Campus Email</span>
+          <input id="reg-email" type="email" placeholder="aarav.demo@campus.edu" required />
+        </label>
+        <label class="field">
+          <span>Password (min. 8 chars, letter + number)</span>
+          <input id="reg-password" type="password" autocomplete="new-password" placeholder="Create a strong password" required />
+        </label>
+        <button class="btn btn-primary btn-block" type="submit">Create Vault Account</button>
+      </form>
+
+      <!-- Two-Factor Verification Panel -->
+      <section id="twofa-panel" class="twofa-panel hidden">
+        <div class="twofa-header">
+          <span class="pill pill-blue">Two-Factor Authentication</span>
+          <h2>Verify Your Identity</h2>
+          <p id="twofa-subtitle" class="muted-text">Enter the 6-digit code from your authenticator app.</p>
+        </div>
+
+        <!-- Shown once immediately after registration -->
+        <div id="totp-setup-box" class="setup-box hidden">
+          <p class="setup-title">Authenticator Enrollment (Shown Once)</p>
+          <p class="muted-text small">Save this setup key in Google Authenticator, Authy, or use the local Lab Authenticator helper below.</p>
+          <div class="secret-row">
+            <code id="totp-secret-display"></code>
+            <button id="copy-totp-secret-btn" type="button" class="btn btn-subtle btn-sm">Copy Key</button>
+          </div>
+          <div class="lab-auth-helper">
+            <div class="lab-auth-head">
+              <span class="small"><strong>Lab Virtual Authenticator</strong> (Browser-only RFC 6238)</span>
+              <button id="fill-lab-totp-btn" type="button" class="btn btn-subtle btn-sm">Auto-Fill Live Code</button>
+            </div>
+            <p class="muted-text tiny">Live 6-digit token: <strong id="lab-live-totp" class="mono">------</strong></p>
+          </div>
+        </div>
+
+        <form id="twofa-form" class="auth-form">
+          <label class="field">
+            <span>6-Digit Verification Code</span>
+            <input id="twofa-code" class="totp-input mono" type="text" inputmode="numeric" maxlength="6" placeholder="000000" required />
+          </label>
+          <button class="btn btn-primary btn-block" type="submit">Verify &amp; Unlock Vault</button>
+          <button id="twofa-back-btn" class="btn btn-ghost btn-block" type="button">Use Another Account</button>
+        </form>
+      </section>
+
+      <footer class="auth-footer">
+        <p class="tiny muted-text">Localhost Sandbox Only · Synthetic Student Records · AES-256-GCM Protected</p>
+      </footer>
+    </div>
+  </main>
+
+  <!-- AUTHENTICATED APPLICATION SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Frosted Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon small" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5L4.5 5.8V11.4C4.5 16.3 7.7 20.8 12 22C16.3 20.8 19.5 16.3 19.5 11.4V5.8L12 2.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M9.2 12.1L11.1 14L15.1 9.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Student Vault</div>
+          <div class="brand-sub">Project 04 · Cyber Backup</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Primary navigation">
+        <button class="nav-item active" type="button" data-view="dashboard">Overview</button>
+        <button class="nav-item" type="button" data-view="files">My Files</button>
+        <button class="nav-item" type="button" data-view="backups">Backup History</button>
+        <button class="nav-item" type="button" data-view="threats">
+          <span>Threat Monitoring</span>
+          <span id="nav-threat-badge" class="nav-badge hidden">0</span>
+        </button>
+        <button class="nav-item" type="button" data-view="recovery">Recovery Center</button>
+        <button class="nav-item" type="button" data-view="settings">Profile &amp; Settings</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div id="sidebar-avatar" class="avatar">S</div>
+          <div class="user-meta">
+            <div id="sidebar-name" class="user-name">Student</div>
+            <div id="sidebar-id" class="user-id mono">stu_demo</div>
+          </div>
+        </div>
+        <button id="logout-btn" class="btn btn-ghost btn-sm btn-block" type="button">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Content Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title" class="page-title">Overview</h2>
+        </div>
+        <div class="topbar-actions">
+          <span id="vault-health-pill" class="pill pill-green">Vault Protected</span>
+          <button id="refresh-all-btn" class="btn btn-subtle btn-sm" type="button">Refresh</button>
+        </div>
+      </header>
+
+      <div class="content-scroll">
+        <!-- VIEW 1: STUDENT DASHBOARD -->
+        <section id="view-dashboard" class="view active">
+          <div id="dashboard-banner" class="hero-card">
+            <div>
+              <span class="pill pill-blue">AES-256-GCM + SHA-256 Active</span>
+              <h3 id="welcome-heading">Your academic vault is protected.</h3>
+              <p id="welcome-subtext" class="muted-text">Every uploaded document is hashed, wrapped with a unique 256-bit data key, and monitored against ransomware drift.</p>
+            </div>
+            <div class="hero-actions">
+              <button class="btn btn-primary" type="button" data-jump-view="files">Upload Document</button>
+              <button id="dash-scan-btn" class="btn btn-subtle" type="button">Run Integrity Scan</button>
+              <button id="dash-sweep-btn" class="btn btn-subtle" type="button">Backup Sweep</button>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+            <article class="stat-card">
+              <span class="stat-label">Protected Files</span>
+              <strong id="stat-files" class="stat-value">0</strong>
+              <span class="stat-note muted-text">Inside isolated sandbox</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">Encrypted Versions</span>
+              <strong id="stat-versions" class="stat-value">0</strong>
+              <span class="stat-note muted-text">AES-256-GCM snapshots</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">Threat-Locked Files</span>
+              <strong id="stat-locked" class="stat-value">0</strong>
+              <span class="stat-note muted-text">Auto-backup protected</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">Verified Restorations</span>
+              <strong id="stat-restorations" class="stat-value">0</strong>
+              <span class="stat-note muted-text">SHA-256 verified</span>
+            </article>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Recent Security &amp; Backup Activity</h3>
+              <button class="btn btn-ghost btn-sm" type="button" data-jump-view="threats">View All Events</button>
+            </div>
+            <div id="dash-events-list" class="clean-list"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: MY FILES -->
+        <section id="view-files" class="view hidden">
+          <div class="card upload-card">
+            <div class="card-head">
+              <div>
+                <h3>Upload Document to Vault</h3>
+                <p class="muted-text small">Automatically hashes, encrypts, and pins version 1 upon upload.</p>
+              </div>
+              <form id="upload-form" class="upload-inline">
+                <input id="file-input" type="file" required />
+                <button class="btn btn-primary" type="submit">Upload &amp; Protect</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Vault Files</h3>
+              <button id="files-verify-all-btn" class="btn btn-subtle btn-sm" type="button">Verify All Hashes</button>
+            </div>
+            <div class="table-wrap">
+              <table class="apple-table">
+                <thead>
+                  <tr>
+                    <th>Document</th>
+                    <th>Version</th>
+                    <th>Status</th>
+                    <th>Known-Good SHA-256</th>
+                    <th>Updated</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="files-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: BACKUP HISTORY -->
+        <section id="view-backups" class="view hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Backup Version History</h3>
+                <p class="muted-text small">Immutable encrypted snapshots with SHA-256 digests and retention pinning.</p>
+              </div>
+              <select id="backup-filter-trigger" class="apple-select">
+                <option value="all">All Triggers</option>
+                <option value="auto_upload">Auto Upload</option>
+                <option value="auto_post_modify">Auto Edit</option>
+                <option value="auto_scheduled">Scheduled Sweep</option>
+                <option value="manual">Manual Backup</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table class="apple-table">
+                <thead>
+                  <tr>
+                    <th>Document</th>
+                    <th>Version</th>
+                    <th>Trigger</th>
+                    <th>Plaintext SHA-256</th>
+                    <th>Size</th>
+                    <th>Storage</th>
+                    <th>Created</th>
+                    <th class="text-right">Pin</th>
+                  </tr>
+                </thead>
+                <tbody id="backups-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: THREAT MONITORING -->
+        <section id="view-threats" class="view hidden">
+          <div class="card sim-card">
+            <div class="card-head">
+              <div>
+                <span class="pill pill-amber">Member 5 · Safe Lab Simulation</span>
+                <h3>Ransomware Detection &amp; Response Simulator</h3>
+                <p class="muted-text small">Safely modifies only a disposable sandbox copy inside your vault to demonstrate entropy/hash detection and backup locking.</p>
+              </div>
+              <button id="threat-scan-btn" class="btn btn-subtle" type="button">Scan Sandbox Now</button>
+            </div>
+            <form id="sim-form" class="sim-controls">
+              <label class="field compact">
+                <span>Target File</span>
+                <select id="sim-file-select" class="apple-select"></select>
+              </label>
+              <label class="field compact">
+                <span>Simulation Mode</span>
+                <select id="sim-mode-select" class="apple-select">
+                  <option value="benign_tamper">Benign Ransom Marker (Project 04 T02)</option>
+                  <option value="high_entropy_sim">High-Entropy Payload Spike</option>
+                  <option value="mass_burst_sim">Mass Burst Multi-File Modification</option>
+                </select>
+              </label>
+              <label class="toggle-inline">
+                <input id="sim-auto-recover" type="checkbox" />
+                <span>Auto-Quarantine &amp; Recover</span>
+              </label>
+              <button class="btn btn-danger" type="submit">Run Safe Simulation</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Threat Alerts</h3>
+            </div>
+            <div class="table-wrap">
+              <table class="apple-table">
+                <thead>
+                  <tr>
+                    <th>Alert</th>
+                    <th>Rule</th>
+                    <th>Status</th>
+                    <th>Files</th>
+                    <th>Timestamp</th>
+                    <th class="text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="alerts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Sanitized Security Audit Log</h3>
+              <span class="muted-text small">Correlation IDs preserved · Secrets &amp; payloads redacted</span>
+            </div>
+            <div id="threat-events-list" class="clean-list"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: RECOVERY CENTER -->
+        <section id="view-recovery" class="view hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Recover Previous Version</h3>
+                <p class="muted-text small">Verifies encrypted backup integrity before writing, quarantines compromised live files, and verifies post-restore SHA-256.</p>
+              </div>
+            </div>
+            <form id="recover-form" class="recovery-grid">
+              <label class="field">
+                <span>Select File</span>
+                <select id="rec-file-select" class="apple-select"></select>
+              </label>
+              <label class="field">
+                <span>Target Version</span>
+                <select id="rec-version-select" class="apple-select">
+                  <option value="latest_verified">Latest Verified Known-Good</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Destination (Optional Copy Path)</span>
+                <input id="rec-target-path" type="text" placeholder="Leave blank to restore original file in-place" />
+              </label>
+              <label class="toggle-inline">
+                <input id="rec-quarantine" type="checkbox" checked />
+                <span>Preserve tampered live file in Quarantine</span>
+              </label>
+              <div>
+                <button class="btn btn-primary" type="submit">Verify &amp; Restore Version</button>
+              </div>
+            </form>
+            <div id="recovery-proof-banner" class="proof-banner hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Restoration History</h3>
+            </div>
+            <div class="table-wrap">
+              <table class="apple-table">
+                <thead>
+                  <tr>
+                    <th>File</th>
+                    <th>Version</th>
+                    <th>Status</th>
+                    <th>Pre-Restore SHA-256</th>
+                    <th>Restored SHA-256</th>
+                    <th>Quarantine Evidence</th>
+                    <th>Timestamp</th>
+                  </tr>
+                </thead>
+                <tbody id="restorations-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: PROFILE & SETTINGS -->
+        <section id="view-settings" class="view hidden">
+          <div class="settings-grid">
+            <div class="card">
+              <div class="card-head">
+                <h3>Student Profile &amp; Protection Preferences</h3>
+              </div>
+              <form id="settings-form" class="settings-form">
+                <label class="field">
+                  <span>Full Name</span>
+                  <input id="set-full-name" type="text" required />
+                </label>
+                <label class="field">
+                  <span>Department</span>
+                  <input id="set-department" type="text" required />
+                </label>
+                <div class="switch-row">
+                  <div>
+                    <div class="switch-title">Automatic Backup on Upload</div>
+                    <div class="muted-text small">Encrypt and pin v1 immediately when files enter the vault.</div>
+                  </div>
+                  <input id="set-auto-upload" type="checkbox" class="apple-switch" />
+                </div>
+                <div class="switch-row">
+                  <div>
+                    <div class="switch-title">Automatic Backup on Authorized Edit</div>
+                    <div class="muted-text small">Create pre-edit &amp; post-edit versions automatically.</div>
+                  </div>
+                  <input id="set-auto-edit" type="checkbox" class="apple-switch" />
+                </div>
+                <div class="switch-row">
+                  <div>
+                    <div class="switch-title">Auto-Recover on Ransomware Alert</div>
+                    <div class="muted-text small">Automatically quarantine tampered files and restore known-good snapshots.</div>
+                  </div>
+                  <input id="set-auto-recover" type="checkbox" class="apple-switch" />
+                </div>
+                <div class="switch-row">
+                  <div>
+                    <div class="switch-title">Require Two-Factor Authentication</div>
+                    <div class="muted-text small">Enforces TOTP step-up verification on sign-in and recovery.</div>
+                  </div>
+                  <input id="set-2fa-enabled" type="checkbox" class="apple-switch" />
+                </div>
+                <button class="btn btn-primary" type="submit">Save Preferences</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Vault Storage &amp; Environment Status</h3>
+              </div>
+              <div id="system-status-panel" class="status-kv"></div>
+              <div class="caveat-note">
+                <strong>Environment Caveat:</strong> Local encrypted vault storage and environment KEK wrapping are verified. Cloud/Floci object storage and KMS adapters fail closed until verified in a live lab endpoint.
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AUTHORIZED FILE EDITOR -->
+  <div id="edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="card-head">
+        <div>
+          <h3 id="edit-modal-title">Edit Synthetic File</h3>
+          <p class="muted-text small">Authorized edits automatically snapshot the previous version and create a new encrypted version.</p>
+        </div>
+        <button id="edit-modal-close" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+      <form id="edit-file-form">
+        <input id="edit-file-id" type="hidden" />
+        <label class="field">
+          <span>Document Content</span>
+          <textarea id="edit-file-content" rows="9" class="mono"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button id="edit-cancel-btn" class="btn btn-ghost" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save &amp; Auto-Backup New Version</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

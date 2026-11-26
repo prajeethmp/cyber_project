@@ -25,6 +25,12 @@ def main() -> int:
     missing = [d for d in required_dirs if not (ROOT / d).is_dir()]
 
     try:
+        from importlib.metadata import version as pkg_version
+        flask_status = f"Pass ({pkg_version('flask')})"
+    except Exception as exc:
+        flask_status = f"Blocked ({exc})"
+
+    try:
         import cryptography  # noqa: F401
         crypto_status = f"Pass ({cryptography.__version__})"
     except Exception as exc:
@@ -43,6 +49,7 @@ def main() -> int:
         f"Python: {sys.version.split()[0]}",
         f"Git: {_run_version(['git', '--version'])}",
         f"Docker (optional): {_run_version(['docker', '--version']) if shutil.which('docker') else 'N/A (not required for local adapter)'}",
+        f"Flask package: {flask_status}",
         f"cryptography package: {crypto_status}",
         f"pytest package: {pytest_status}",
         f"Workspace folders present: {'Pass' if not missing else f'Missing {missing}'}",
@@ -53,7 +60,12 @@ def main() -> int:
     evidence_path.parent.mkdir(parents=True, exist_ok=True)
     evidence_path.write_text(output, encoding="utf-8")
     print(output)
-    return 0 if not missing and crypto_status.startswith("Pass") and pytest_status.startswith("Pass") else 1
+    return 0 if (
+        not missing
+        and flask_status.startswith("Pass")
+        and crypto_status.startswith("Pass")
+        and pytest_status.startswith("Pass")
+    ) else 1
 
 
 if __name__ == "__main__":

@@ -1,86 +1,64 @@
-# Student Vault — Backup & Recovery Module (Member 3)
+# Student Vault — Cyber Backup & Ransomware Rescue
 
-**Project Reference:** MindMatrix Project 04 (*Ransomware Rescue — Recover the Student Vault*) & *Infrastructure Setup Guide* (PDF 2).  
-**Scope:** Defensive backup creation, multi-versioning, encrypted storage, SHA-256 + AEAD integrity verification, verified recovery, and restoration audit history for synthetic student vault files.
+**Reference:** MindMatrix Project 04 (*Ransomware Rescue — Recover the Student Vault*) & *Infrastructure Setup Guide*.
 
 ---
 
-## 1. Workspace Structure (Infrastructure Setup Guide Sec. 5)
+## 1. Repository Structure
 
 ```text
 cyber_backup_project/
+├── run.py                         # One-command launcher (`python run.py` / `python run.py --verify`)
+├── pytest.ini                     # Pytest configuration
+├── requirements.txt               # Flask, cryptography, pytest
 ├── README.md
-├── requirements.txt
 ├── docs/
-│   ├── architecture-and-integration.md   # How Members 1, 2, 4, and 5 connect
+│   ├── architecture-and-integration.md
+│   ├── lab-execution-and-demo-guide.md
 │   ├── project04-baseline-vs-remediated.md
 │   └── changelog.md
 ├── src/
-│   └── backup_recovery/                  # Core Member 3 Python package
-│       ├── config.py
-│       ├── crypto.py                     # AES-256-GCM envelope encryption + AAD binding
-│       ├── exceptions.py                 # Safe non-leaking domain exceptions
-│       ├── hashing.py                    # Streaming SHA-256 + constant-time compare
-│       ├── key_management.py             # KeyProvider ABC, LocalEnvKeyProvider, CloudKMSKeyProvider
-│       ├── metadata_store.py             # Parameterized SQLite MetadataStore + ABC
-│       ├── models.py                     # Shared DTOs & ActorContext
-│       ├── path_guard.py                 # Sandbox & traversal confinement (T04)
-│       ├── security_logging.py           # Sanitized JSONL security event logger (T05/T07)
-│       ├── storage_backends.py           # StorageBackend ABC, LocalVaultStorageAdapter, FlociS3StorageAdapter
-│       ├── service.py                    # BackupRecoveryService
-│       ├── api_adapter.py                # BackupAPIController + Flask Blueprint factory
-│       └── baseline_demo.py              # Safe unprotected baseline demo (Task B)
+│   ├── backend/                   # Member 1: Flask server, auth/2FA routes, API bridge
+│   ├── frontend/                  # Member 2: Apple-inspired SPA (Dashboard, Files, History, Threats, Recovery, Settings)
+│   ├── backup_recovery/           # Member 3: Auto-backups, versioning, AES-256-GCM vault, SHA-256 checks, recovery, history
+│   ├── security_db/               # Member 4: Parameterized SQLite store, scrypt hashing, TOTP 2FA, RBAC, input sanitization
+│   └── ransomware_module/         # Member 5: Safe sandbox simulations, entropy/velocity monitor, threat alerts
 ├── scripts/
-│   ├── setup_check.py                    # First-run verification -> evidence/setup-check.txt
-│   ├── run_project04_evidence.py         # Runs Baseline + T01..T08 -> evidence/
-│   └── secret_scan.py                    # T07 source/log secret leakage scanner
-├── tests/                                # Pytest unit, security, API, and matrix suites
-├── evidence/                             # Sanitized verification artifacts
+│   ├── setup_check.py             # First-run workspace verification
+│   ├── run_project04_evidence.py  # Generates sanitized Baseline + T01..T08 evidence
+│   ├── secret_scan.py             # T07 source/log/evidence sensitive-data scanner
+│   └── floci_smoke_check.py       # Optional local Floci emulator S3/KMS check
+├── tests/                         # Full-stack, security, ransomware, backup, and T01-T08 test suites
+├── evidence/                      # Sanitized verification outputs
 └── report/
-    └── backup-recovery-assessment-notes.md
+    ├── backup-recovery-assessment-notes.md
+    └── security-assessment-report.md
 ```
 
 ---
 
-## 2. Quickstart & First-Run Verification
+## 2. Quickstart (Easy Run)
 
-1. Install required dependencies (core requires `cryptography` and `pytest`; Member 1's backend also uses `Flask`):
-   ```bash
+1. **Install dependencies:**
+   ```powershell
    pip install -r requirements.txt
    ```
-2. Run first-run environment verification (PDF 2 Sec. 6):
-   ```bash
-   python scripts/setup_check.py
+2. **Start the full web application in one command:**
+   ```powershell
+   python run.py --open
    ```
-3. Run the automated test suite:
-   ```bash
-   pytest -v
+   Opens the Apple-style **Student Vault** portal at `http://127.0.0.1:5000`.
+3. **Run all tests, evidence checks, and secret scan in one command:**
+   ```powershell
+   python run.py --verify
    ```
-4. Generate Project 04 baseline + `T01`–`T08` sanitized evidence:
-   ```bash
-   python scripts/run_project04_evidence.py
-   python scripts/secret_scan.py
-   ```
+
+*(Optional persistent KEK mode: set `$env:STUDENT_VAULT_KEK_B64` and `$env:FLASK_SECRET_KEY` in your shell before running `python run.py`. Never commit keys or `.env` files.)*
 
 ---
 
-## 3. Secret & Key Configuration (Local Sandbox vs Cloud/Floci)
+## 3. Environment Caveat & Guides
 
-Never commit encryption keys, `.env` files, or credentials to Git or logs.  
-When running the service in Member 1's Flask backend, generate an ephemeral/local 256-bit Key Encryption Key (KEK) in your shell session before starting Flask:
-
-```powershell
-# PowerShell (local sandbox session only)
-$env:STUDENT_VAULT_KEK_B64 = python -c "import os,base64; print(base64.b64encode(os.urandom(32)).decode())"
-$env:VAULT_BASE_DIR = ".\runtime_vault"
-```
-
-### Environment Caveat
-- **Verified locally:** `LocalVaultStorageAdapter` (isolated encrypted blob storage with atomic writes) and `LocalEnvKeyProvider` (AES-256-GCM DEK wrapping from `STUDENT_VAULT_KEK_B64`) + `SQLiteMetadataStore` + `SecurityEventLogger`.
-- **Unverified / Adapter-only:** `FlociS3StorageAdapter` and `CloudKMSKeyProvider` fail closed until a live Floci/Cloud Storage/KMS endpoint client is injected and verified with a smoke test (`verified=True`).
-
----
-
-## 4. Team Integration
-
-See [docs/architecture-and-integration.md](docs/architecture-and-integration.md) for full integration instructions, REST API contracts, DB schema, and security hooks for **Member 1 (Flask Backend)**, **Member 2 (Frontend)**, **Member 4 (Database/Security)**, and **Member 5 (Ransomware Module)**.
+- **Verified locally:** `LocalVaultStorageAdapter`, `LocalEnvKeyProvider`, `SQLiteMetadataStore`, `SecurityEventLogger`, Flask backend (`127.0.0.1`), and browser SPA.
+- **Unverified / Fail-Closed Adapters:** `FlociS3StorageAdapter` and `CloudKMSKeyProvider` require a running, smoke-tested Floci/cloud endpoint before enabling (`scripts/floci_smoke_check.py`).
+- **Lab & Demo Instructions:** See [docs/lab-execution-and-demo-guide.md](docs/lab-execution-and-demo-guide.md) and [report/security-assessment-report.md](report/security-assessment-report.md).
