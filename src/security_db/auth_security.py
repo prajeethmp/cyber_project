@@ -179,5 +179,24 @@ def verify_totp(
 def build_otpauth_uri(student_id: str, email: str, secret_b32: str, issuer: str = "StudentVault") -> str:
     from urllib.parse import quote
 
+    del student_id
     label = quote(f"{issuer}:{email}")
     return f"otpauth://totp/{label}?secret={secret_b32}&issuer={quote(issuer)}&algorithm=SHA1&digits=6&period=30"
+
+
+def generate_totp_qr_data_uri(otpauth_uri: str) -> str:
+    """Render a scannable SVG QR code locally as a base64 data URI without external calls."""
+    import qrcode
+    import qrcode.image.svg
+
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=8,
+        border=2,
+    )
+    qr.add_data(otpauth_uri)
+    qr.make(fit=True)
+    img = qr.make_image(image_factory=qrcode.image.svg.SvgPathImage)
+    svg_bytes = img.to_string(encoding="unicode").encode("utf-8")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg_bytes).decode("ascii")

@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, g, jsonify, render_template, request, session
+from flask import Flask, Response, g, jsonify, render_template, request, session
 
 from backup_recovery.api_adapter import create_backup_blueprint
 from backup_recovery.config import VaultConfig
@@ -28,6 +28,7 @@ from ransomware_module.detector import RansomwareModule
 from security_db.auth_security import (
     AuthSecurityError,
     build_otpauth_uri,
+    generate_totp_qr_data_uri,
     generate_totp_secret,
     hash_password,
     sanitize_plain_text,
@@ -151,6 +152,19 @@ def create_app(
     def index_page():
         return render_template("index.html")
 
+    @app.get("/favicon.ico")
+    def favicon():
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+            '<rect width="64" height="64" rx="16" fill="#0071e3"/>'
+            '<path d="M32 13L17 19.5V31c0 10.6 6.4 18.4 15 21 8.6-2.6 15-10.4 15-21V19.5L32 13z" '
+            'fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>'
+            '<rect x="26" y="29" width="12" height="10" rx="2.5" fill="#ffffff"/>'
+            '<path d="M28.5 29v-3a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="#ffffff" stroke-width="2.5"/>'
+            "</svg>"
+        )
+        return Response(svg, mimetype="image/svg+xml")
+
     # ------------------------------------------------------------------
     # Auth, Registration & 2FA Routes (Member 1 + Member 4)
     # ------------------------------------------------------------------
@@ -180,6 +194,7 @@ def create_app(
 
         totp_secret = generate_totp_secret()
         pw_hash = hash_password(password)
+        two_fa_enabled = bool(payload.get("two_factor_enabled", True))
         student = StudentRecord(
             student_id=student_id,
             email=email,
@@ -188,7 +203,7 @@ def create_app(
             role="student",
             password_hash=pw_hash,
             totp_secret=totp_secret,
-            two_factor_enabled=True,
+            two_factor_enabled=two_fa_enabled,
         )
         try:
             student_store.create_student(student)
@@ -196,26 +211,35 @@ def create_app(
             return _err("ACCOUNT_EXISTS", "A student account with this ID or email already exists.", 409)
 
         session.clear()
-        session["pending_2fa_user_id"] = student.student_id
-        session["pending_2fa_role"] = student.role
-        session["two_factor_verified"] = False
+        if two_fa_enabled:
+            session["pending_2fa_user_id"] = student.student_id
+            session["pending_2fa_role"] = student.role
+            session["two_factor_verified"] = False
+        else:
+            session["user_id"] = student.student_id
+            session["role"] = student.role
+            session["two_factor_verified"] = False
+
+        otpauth_uri = build_otpauth_uri(student.student_id, student.email, totp_secret)
+        qr_data_uri = generate_totp_qr_data_uri(otpauth_uri)
 
         backup_service.logger.log_event(
             event_type="STUDENT_REGISTERED",
-            outcome="PENDING_2FA",
+            outcome="PENDING_2FA" if two_fa_enabled else "SUCCESS",
             correlation_id=corr,
             actor_id=student.student_id,
             student_id=student.student_id,
-            details={"department": department, "two_factor_enabled": True},
+            details={"department": department, "two_factor_enabled": two_fa_enabled},
         )
         return _ok(
             {
                 "student": student.to_public_dict(),
-                "requires_2fa": True,
+                "requires_2fa": two_fa_enabled,
                 "two_factor_verified": False,
                 "totp_setup": {
                     "secret_b32": totp_secret,
-                    "otpauth_uri": build_otpauth_uri(student.student_id, student.email, totp_secret),
+                    "otpauth_uri": otpauth_uri,
+                    "qr_data_uri": qr_data_uri,
                 },
             },
             status=201,
@@ -458,6 +482,53 @@ def create_app(
             student_id=updated.student_id,
         )
         return _ok({"student": updated.to_public_dict()})
+
+    @app.get("/api/auth/2fa/qr")
+    def get_2fa_qr_route():
+        uid = session.get("user_id")
+        if not uid:
+            return _err("UNAUTHENTICATED", "Sign in required.", 401)
+        if not session.get("two_factor_verified", False):
+            return _err("TWO_FACTOR_REQUIRED", "Complete 2FA verification first.", 403)
+        student = student_store.get_student_by_id(str(uid))
+        if not student:
+            return _err("NOT_FOUND", "Student not found.", 404)
+        otpauth_uri = build_otpauth_uri(student.student_id, student.email, student.totp_secret)
+        return _ok(
+            {
+                "qr_data_uri": generate_totp_qr_data_uri(otpauth_uri),
+                "otpauth_uri": otpauth_uri,
+                "secret_b32": student.totp_secret,
+            }
+        )
+
+    @app.post("/api/auth/2fa/rotate")
+    def rotate_2fa_qr_route():
+        uid = session.get("user_id")
+        if not uid:
+            return _err("UNAUTHENTICATED", "Sign in required.", 401)
+        if not session.get("two_factor_verified", False):
+            return _err("TWO_FACTOR_REQUIRED", "Complete 2FA verification before rotating 2FA secret.", 403)
+        new_secret = generate_totp_secret()
+        updated = student_store.update_totp_secret(str(uid), new_secret)
+        if not updated:
+            return _err("NOT_FOUND", "Student not found.", 404)
+        otpauth_uri = build_otpauth_uri(updated.student_id, updated.email, new_secret)
+        backup_service.logger.log_event(
+            event_type="TWO_FACTOR_ROTATED",
+            outcome="SUCCESS",
+            correlation_id=_corr_id(),
+            actor_id=updated.student_id,
+            student_id=updated.student_id,
+        )
+        return _ok(
+            {
+                "student": updated.to_public_dict(),
+                "qr_data_uri": generate_totp_qr_data_uri(otpauth_uri),
+                "otpauth_uri": otpauth_uri,
+                "secret_b32": new_secret,
+            }
+        )
 
     # ------------------------------------------------------------------
     # Safe File Preview Route for Member 2 UI (Sandbox + Owner Confined)

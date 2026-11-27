@@ -229,6 +229,19 @@ class StudentStore:
             )
             self._conn.commit()
 
+    def update_totp_secret(self, student_id: str, totp_secret: str) -> StudentRecord | None:
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE students
+                SET totp_secret = ?, two_factor_enabled = 1, updated_at = ?
+                WHERE student_id = ?
+                """,
+                (totp_secret, utc_now_iso(), student_id),
+            )
+            self._conn.commit()
+        return self.get_student_by_id(student_id)
+
     def update_preferences(
         self,
         student_id: str,

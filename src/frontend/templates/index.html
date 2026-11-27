@@ -81,21 +81,32 @@
           <p id="twofa-subtitle" class="muted-text">Enter the 6-digit code from your authenticator app.</p>
         </div>
 
-        <!-- Shown once immediately after registration -->
+        <!-- Shown immediately after registration (QR first, manual key tucked inside collapsible details) -->
         <div id="totp-setup-box" class="setup-box hidden">
-          <p class="setup-title">Authenticator Enrollment (Shown Once)</p>
-          <p class="muted-text small">Save this setup key in Google Authenticator, Authy, or use the local Lab Authenticator helper below.</p>
-          <div class="secret-row">
-            <code id="totp-secret-display"></code>
-            <button id="copy-totp-secret-btn" type="button" class="btn btn-subtle btn-sm">Copy Key</button>
-          </div>
-          <div class="lab-auth-helper">
-            <div class="lab-auth-head">
-              <span class="small"><strong>Lab Virtual Authenticator</strong> (Browser-only RFC 6238)</span>
-              <button id="fill-lab-totp-btn" type="button" class="btn btn-subtle btn-sm">Auto-Fill Live Code</button>
+          <p class="setup-title">Scan QR with Authenticator App</p>
+          <p class="muted-text small">Scan with Google Authenticator, Apple Passwords, or Authy, then enter the 6-digit verification code below.</p>
+          <div id="qr-stage-box" class="qr-stage-box">
+            <div class="qr-frame">
+              <img id="totp-qr-img" alt="Student Vault Authenticator QR Code" />
             </div>
-            <p class="muted-text tiny">Live 6-digit token: <strong id="lab-live-totp" class="mono">------</strong></p>
+            <span id="qr-account-label" class="qr-caption">StudentVault TOTP Setup</span>
           </div>
+          <details id="manual-2fa-details" class="manual-details">
+            <summary>Can't scan right now? Manual key &amp; Lab Virtual Authenticator</summary>
+            <div class="manual-details-body">
+              <div class="secret-row">
+                <code id="totp-secret-display"></code>
+                <button id="copy-totp-secret-btn" type="button" class="btn btn-subtle btn-sm">Copy Key</button>
+              </div>
+              <div class="lab-auth-helper">
+                <div class="lab-auth-head">
+                  <span class="small"><strong>Lab Virtual Authenticator</strong> (Browser-only RFC 6238)</span>
+                  <button id="fill-lab-totp-btn" type="button" class="btn btn-subtle btn-sm">Auto-Fill Live Code</button>
+                </div>
+                <p class="muted-text tiny">Live 6-digit token: <strong id="lab-live-totp" class="mono">------</strong></p>
+              </div>
+            </div>
+          </details>
         </div>
 
         <form id="twofa-form" class="auth-form">
@@ -321,6 +332,37 @@
             </form>
           </div>
 
+          <!-- Live 5-Stage Kill-Chain & Prevention Replay Card -->
+          <div id="kill-chain-card" class="card hidden">
+            <div class="card-head">
+              <div>
+                <h3 id="kill-chain-title">Live Attack Kill-Chain &amp; Defense Telemetry</h3>
+                <p id="kill-chain-summary" class="muted-text small"></p>
+              </div>
+              <div class="hero-actions">
+                <span id="poison-proof-pill" class="pill pill-green hidden">Backup Poison Blocked (409)</span>
+                <button id="replay-recover-btn" class="btn btn-primary btn-sm hidden" type="button">Quarantine &amp; Recover Clean File</button>
+              </div>
+            </div>
+            <div id="kill-chain-stages" class="kill-chain-grid"></div>
+            <div class="forensics-compare">
+              <div class="forensics-box">
+                <div class="forensics-head">
+                  <strong>Before Attack (Clean Baseline)</strong>
+                  <span id="entropy-before-badge" class="pill pill-blue">Entropy: 0.00</span>
+                </div>
+                <pre id="before-preview-code" class="code-preview"></pre>
+              </div>
+              <div class="forensics-box compromised">
+                <div class="forensics-head">
+                  <strong>During Attack (Compromised Live File)</strong>
+                  <span id="entropy-after-badge" class="pill pill-red">Entropy: 0.00</span>
+                </div>
+                <pre id="after-preview-code" class="code-preview"></pre>
+              </div>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-head">
               <h3>Threat Alerts</h3>
@@ -465,6 +507,30 @@
               <div class="caveat-note">
                 <strong>Environment Caveat:</strong> Local encrypted vault storage and environment KEK wrapping are verified. Cloud/Floci object storage and KMS adapters fail closed until verified in a live lab endpoint.
               </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>Authenticator QR Pairing</h3>
+                  <p class="muted-text small">Scan to link or rotate your 2FA authenticator app</p>
+                </div>
+              </div>
+              <div class="qr-stage-box">
+                <div class="qr-frame">
+                  <img id="settings-qr-img" alt="Student Vault Settings Authenticator QR Code" />
+                </div>
+                <span id="settings-qr-label" class="qr-caption">Active Authenticator Pairing</span>
+              </div>
+              <details class="manual-details" style="margin-top:12px;">
+                <summary>View manual setup key</summary>
+                <div class="manual-details-body">
+                  <code id="settings-totp-secret">—</code>
+                </div>
+              </details>
+              <button id="rotate-2fa-btn" class="btn btn-subtle btn-block" type="button" style="margin-top:12px;">
+                Rotate 2FA Secret &amp; Refresh QR
+              </button>
             </div>
           </div>
         </section>

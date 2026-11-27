@@ -1,6 +1,7 @@
-# Core web framework, cryptography, and testing
+# Core web framework, cryptography, QR generation, and testing
 Flask>=3.0.0
 cryptography>=42.0.0
+qrcode>=8.0
 pytest>=8.0.0
 
 # Optional cloud/Floci adapters (used only when connected to live lab endpoints)

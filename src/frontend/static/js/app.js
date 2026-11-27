@@ -153,12 +153,25 @@ function showTwoFactorPrompt(totpSetup = null) {
   document.getElementById("twofa-panel").classList.remove("hidden");
 
   const setupBox = document.getElementById("totp-setup-box");
+  const detailsEl = document.getElementById("manual-2fa-details");
+  const qrStage = document.getElementById("qr-stage-box");
+  const qrImg = document.getElementById("totp-qr-img");
+  if (detailsEl) detailsEl.open = false;
+
   if (totpSetup?.secret_b32) {
     setupBox.classList.remove("hidden");
+    if (totpSetup.qr_data_uri) {
+      qrImg.src = totpSetup.qr_data_uri;
+      qrStage.classList.remove("hidden");
+      document.getElementById("qr-account-label").textContent = `StudentVault (${state.student?.student_id || "2FA Setup"})`;
+    } else {
+      qrStage.classList.add("hidden");
+    }
     document.getElementById("totp-secret-display").textContent = totpSetup.secret_b32;
     startLabTotpPreview(totpSetup.secret_b32);
   } else {
     setupBox.classList.add("hidden");
+    qrImg.removeAttribute("src");
     stopLabTotpPreview();
   }
   document.getElementById("twofa-code").focus();
@@ -201,6 +214,20 @@ function switchView(viewName) {
     el.classList.toggle("hidden", el.id !== `view-${viewName}`);
     el.classList.toggle("active", el.id === `view-${viewName}`);
   });
+  if (viewName === "settings" && state.student) {
+    loadSettingsQr();
+  }
+}
+
+async function loadSettingsQr() {
+  try {
+    const res = await api("/api/auth/2fa/qr");
+    document.getElementById("settings-qr-img").src = res.data.qr_data_uri;
+    document.getElementById("settings-totp-secret").textContent = res.data.secret_b32;
+    document.getElementById("settings-qr-label").textContent = `StudentVault (${state.student.email})`;
+  } catch {
+    // non-fatal if 2FA state is still updating
+  }
 }
 
 /* Data Refresh & Rendering */
@@ -346,11 +373,68 @@ function renderBackups() {
     .join("");
 }
 
+function renderKillChainReplay(det) {
+  const card = document.getElementById("kill-chain-card");
+  const alert = det?.alert || det;
+  const metrics = alert?.metrics || {};
+  const timeline = det?.attack_timeline || metrics.attack_timeline;
+  if (!timeline || !timeline.length) {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+  document.getElementById("kill-chain-title").textContent = alert?.title || "Live Attack Kill-Chain Replay";
+  document.getElementById("kill-chain-summary").textContent = alert?.summary || "";
+
+  const poisonBlocked = det?.backup_poison_blocked ?? metrics.backup_poison_blocked;
+  const poisonCode = det?.poison_block_error_code ?? metrics.poison_block_error_code;
+  const pill = document.getElementById("poison-proof-pill");
+  pill.classList.toggle("hidden", !poisonBlocked);
+  if (poisonBlocked) {
+    pill.textContent = `Backup Poison Blocked (${poisonCode || "409"})`;
+  }
+
+  const recBtn = document.getElementById("replay-recover-btn");
+  const isUnresolved = alert && alert.status !== "RESOLVED";
+  recBtn.classList.toggle("hidden", !isUnresolved);
+  recBtn.dataset.aid = alert?.alert_id || "";
+
+  document.getElementById("kill-chain-stages").innerHTML = timeline
+    .map(
+      (s) => `
+      <div class="stage-card">
+        <div class="stage-top">
+          <span class="stage-num">STAGE ${esc(s.stage)}</span>
+          <span class="pill ${s.status === "BLOCKED" || s.status === "RECOVERED" ? "pill-green" : "pill-amber"}">${esc(s.status)}</span>
+        </div>
+        <div class="stage-phase">${esc(s.phase)}</div>
+        <div class="stage-detail"><strong>Real Attack:</strong> ${esc(s.real_world_tactic)}</div>
+        <div class="stage-defense"><strong>Vault Defense:</strong> ${esc(s.vault_control)}</div>
+      </div>`
+    )
+    .join("");
+
+  const eBefore = det?.entropy_before ?? metrics.entropy_before ?? 0;
+  const eAfter = det?.entropy_after ?? metrics.max_entropy ?? 0;
+  document.getElementById("entropy-before-badge").textContent = `Entropy: ${Number(eBefore).toFixed(2)} b/B`;
+  document.getElementById("entropy-after-badge").textContent = `Entropy: ${Number(eAfter).toFixed(2)} b/B`;
+  document.getElementById("before-preview-code").textContent =
+    det?.before_preview || metrics.before_preview || "(Clean encrypted snapshot safely stored in Vault)";
+  document.getElementById("after-preview-code").textContent =
+    det?.after_preview || metrics.after_preview || "(No altered bytes recorded)";
+}
+
 function renderThreats() {
   const sel = document.getElementById("sim-file-select");
   sel.innerHTML = state.files.length
     ? state.files.map((f) => `<option value="${esc(f.file_id)}">${esc(f.filename)} (${esc(f.file_id)})</option>`).join("")
     : '<option value="">Upload a file first</option>';
+
+  if (state.alerts.length && state.alerts[0]?.metrics?.attack_timeline) {
+    renderKillChainReplay({ alert: state.alerts[0] });
+  } else {
+    document.getElementById("kill-chain-card").classList.add("hidden");
+  }
 
   const alertsBody = document.getElementById("alerts-tbody");
   if (!state.alerts.length) {
@@ -599,6 +683,7 @@ async function runScan(autoRecover = false) {
     if (res.data.status === "CLEAN") {
       toast("Integrity scan complete: all files verified.", "success");
     } else {
+      renderKillChainReplay(res.data);
       toast(`Threat scan detected drift (${res.data.status}). Backups locked.`, "error");
     }
     await refreshAllData();
@@ -721,6 +806,22 @@ document.getElementById("alerts-tbody").addEventListener("click", async (e) => {
   }
 });
 
+document.getElementById("replay-recover-btn").addEventListener("click", async (e) => {
+  const aid = e.currentTarget.dataset.aid;
+  if (!aid) return;
+  try {
+    await api(`/api/threats/alerts/${encodeURIComponent(aid)}/resolve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recover_files: true }),
+    });
+    toast("Malware quarantined & verified clean files restored.", "success");
+    await refreshAllData();
+  } catch (err) {
+    toast(err.message, "error");
+  }
+});
+
 /* Authorized edit modal */
 function closeEditModal() {
   document.getElementById("edit-modal").classList.add("hidden");
@@ -771,7 +872,9 @@ document.getElementById("sim-form").addEventListener("submit", async (e) => {
         auto_recover: autoRecover,
       }),
     });
-    const status = res.data.detection_response?.status;
+    const det = res.data.detection_response;
+    const status = det?.status;
+    renderKillChainReplay(det);
     toast(`Simulation '${mode}' detected -> ${status}.`, status === "RESOLVED" ? "success" : "error");
     await refreshAllData();
   } catch (err) {
@@ -830,6 +933,18 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
     document.getElementById("sidebar-name").textContent = state.student.full_name;
     toast("Settings updated.", "success");
     await refreshAllData();
+  } catch (err) {
+    toast(err.message, "error");
+  }
+});
+
+document.getElementById("rotate-2fa-btn").addEventListener("click", async () => {
+  try {
+    const res = await api("/api/auth/2fa/rotate", { method: "POST" });
+    state.student = res.data.student;
+    document.getElementById("settings-qr-img").src = res.data.qr_data_uri;
+    document.getElementById("settings-totp-secret").textContent = res.data.secret_b32;
+    toast("New 2FA QR secret generated — scan with your authenticator.", "success");
   } catch (err) {
     toast(err.message, "error");
   }

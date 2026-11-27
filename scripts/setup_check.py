@@ -37,6 +37,12 @@ def main() -> int:
         crypto_status = f"Blocked ({exc})"
 
     try:
+        import qrcode  # noqa: F401
+        qr_status = f"Pass ({pkg_version('qrcode')})"
+    except Exception as exc:
+        qr_status = f"Blocked ({exc})"
+
+    try:
         import pytest  # noqa: F401
         pytest_status = f"Pass ({pytest.__version__})"
     except Exception as exc:
@@ -51,6 +57,7 @@ def main() -> int:
         f"Docker (optional): {_run_version(['docker', '--version']) if shutil.which('docker') else 'N/A (not required for local adapter)'}",
         f"Flask package: {flask_status}",
         f"cryptography package: {crypto_status}",
+        f"qrcode package: {qr_status}",
         f"pytest package: {pytest_status}",
         f"Workspace folders present: {'Pass' if not missing else f'Missing {missing}'}",
         f"Evidence writable: Pass ({ROOT / 'evidence'})",
@@ -64,6 +71,7 @@ def main() -> int:
         not missing
         and flask_status.startswith("Pass")
         and crypto_status.startswith("Pass")
+        and qr_status.startswith("Pass")
         and pytest_status.startswith("Pass")
     ) else 1
 

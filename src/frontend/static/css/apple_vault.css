@@ -587,4 +587,144 @@ h1, h2, h3 {
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .settings-grid, .recovery-grid { grid-template-columns: 1fr; }
   .recovery-grid > :nth-child(4), .recovery-grid > :nth-child(5) { grid-column: auto; justify-self: start; }
+  .kill-chain-grid, .forensics-compare { grid-template-columns: 1fr; }
+}
+
+/* QR Code 2FA & Live Attack Kill-Chain Replay UI */
+.qr-stage-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  margin-top: 10px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.qr-frame {
+  width: 176px;
+  height: 176px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.qr-frame img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+.qr-caption {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.manual-details {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 8px 12px;
+  background: var(--surface);
+}
+.manual-details summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--blue);
+  user-select: none;
+}
+.manual-details-body {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kill-chain-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.stage-card {
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.stage-num {
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--blue);
+  white-space: nowrap;
+}
+.stage-top .pill {
+  font-size: 10px;
+  padding: 2px 7px;
+}
+.stage-phase {
+  font-size: 12.5px;
+  font-weight: 640;
+}
+.stage-detail {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.stage-defense {
+  font-size: 11.5px;
+  color: #166534;
+  background: rgba(52, 199, 89, 0.12);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-top: auto;
+}
+.forensics-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.forensics-box {
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  padding: 12px;
+}
+.forensics-box.compromised {
+  border-color: rgba(255, 59, 48, 0.28);
+  background: rgba(255, 59, 48, 0.03);
+}
+.forensics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.code-preview {
+  margin: 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 150px;
+  overflow-y: auto;
 }
